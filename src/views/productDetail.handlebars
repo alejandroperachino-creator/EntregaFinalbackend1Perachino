@@ -1,0 +1,85 @@
+<div class="detail-wrapper">
+    <a href="/products" class="btn btn-secondary back-btn">← Volver</a>
+
+    <div class="detail-card">
+        <div class="detail-info">
+            <span class="badge">{{product.category}}</span>
+            <h1>{{product.title}}</h1>
+            <p class="detail-desc">{{product.description}}</p>
+
+            <table class="detail-table">
+                <tr><th>Precio</th>   <td><strong>${{product.price}}</strong></td></tr>
+                <tr><th>Stock</th>    <td>{{product.stock}} unidades</td></tr>
+                <tr><th>Código</th>   <td>{{product.code}}</td></tr>
+                <tr><th>Estado</th>   <td>{{#if product.status}}Disponible ✓{{else}}No disponible{{/if}}</td></tr>
+            </table>
+        </div>
+
+        <div class="detail-actions">
+            <h3>Agregar al carrito</h3>
+            <form id="add-to-cart-form" class="cart-form">
+                <label for="cart-id">ID del carrito</label>
+                <input id="cart-id" type="text" placeholder="Ingresá el ID de tu carrito" class="input" required />
+
+                <label for="quantity">Cantidad</label>
+                <input id="quantity" type="number" value="1" min="1" max="{{product.stock}}" class="input" />
+
+                <button type="submit" class="btn btn-primary btn-block">🛒 Agregar al carrito</button>
+            </form>
+
+            <div id="cart-message" class="cart-message" hidden></div>
+
+            <div class="cart-help">
+                <p>¿No tenés carrito? <a href="#" id="create-cart-link">Crear uno nuevo</a></p>
+                <div id="new-cart-id" hidden></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const productId = '{{product._id}}';
+
+    // Agregar al carrito
+    document.getElementById('add-to-cart-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cartId   = document.getElementById('cart-id').value.trim();
+        const quantity = parseInt(document.getElementById('quantity').value);
+        const msg      = document.getElementById('cart-message');
+
+        try {
+            const res  = await fetch(`/api/carts/${cartId}/products/${productId}`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify({ quantity }),
+            });
+            const data = await res.json();
+            msg.hidden = false;
+            if (data.status === 'success') {
+                msg.className    = 'cart-message success';
+                msg.innerHTML    = `✓ Producto agregado. <a href="/carts/${cartId}">Ver carrito →</a>`;
+            } else {
+                msg.className = 'cart-message error';
+                msg.textContent = data.message;
+            }
+        } catch {
+            msg.hidden      = false;
+            msg.className   = 'cart-message error';
+            msg.textContent = 'Error al conectar con el servidor.';
+        }
+    });
+
+    // Crear carrito nuevo
+    document.getElementById('create-cart-link').addEventListener('click', async (e) => {
+        e.preventDefault();
+        const res  = await fetch('/api/carts', { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'success') {
+            const cartId  = data.payload._id;
+            document.getElementById('cart-id').value = cartId;
+            const newCartDiv = document.getElementById('new-cart-id');
+            newCartDiv.hidden = false;
+            newCartDiv.innerHTML = `Carrito creado: <strong>${cartId}</strong> — <a href="/carts/${cartId}">Ver carrito</a>`;
+        }
+    });
+</script>

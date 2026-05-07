@@ -1,0 +1,111 @@
+<div class="page-header">
+    <h1>Productos</h1>
+    <p class="subtitle">Página {{page}} de {{totalPages}}</p>
+</div>
+
+<!-- Filtros -->
+<form class="filters" method="GET" action="/products">
+    <input
+        type="text"
+        name="query"
+        value="{{query}}"
+        placeholder="Filtrar — ej: category:Laptops"
+        class="input"
+    />
+    <select name="sort" class="select">
+        <option value="">Sin orden</option>
+        <option value="asc">Precio: menor a mayor</option>
+        <option value="desc">Precio: mayor a menor</option>
+    </select>
+    <input type="number" name="limit" value="{{limit}}" min="1" max="50" class="input input-sm" placeholder="Límite" />
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a href="/products" class="btn btn-secondary">Limpiar</a>
+</form>
+
+<!-- Grilla de productos -->
+<div id="products-container" class="products-grid">
+    {{#each products}}
+    <div class="card" data-id="{{_id}}">
+        <div class="card-body">
+            <span class="badge">{{category}}</span>
+            <h3 class="card-title">{{title}}</h3>
+            <p class="card-desc">{{description}}</p>
+            <div class="card-footer">
+                <span class="price">${{price}}</span>
+                <span class="stock {{#unless stock}}out{{/unless}}">
+                    {{#if stock}}Stock: {{stock}}{{else}}Sin stock{{/if}}
+                </span>
+            </div>
+            <a href="/products/{{_id}}" class="btn btn-primary btn-block">Ver detalle</a>
+        </div>
+    </div>
+    {{else}}
+    <p class="empty">No se encontraron productos.</p>
+    {{/each}}
+</div>
+
+<!-- Paginación -->
+<div class="pagination">
+    {{#if hasPrevPage}}
+    <a href="{{prevLink}}" class="btn btn-secondary">← Anterior</a>
+    {{else}}
+    <span class="btn btn-disabled">← Anterior</span>
+    {{/if}}
+
+    <span class="page-info">{{page}} / {{totalPages}}</span>
+
+    {{#if hasNextPage}}
+    <a href="{{nextLink}}" class="btn btn-secondary">Siguiente →</a>
+    {{else}}
+    <span class="btn btn-disabled">Siguiente →</span>
+    {{/if}}
+</div>
+
+<script>
+    // Tiempo real — nuevos productos
+    socket.on('producto:nuevo', (product) => {
+        const container = document.getElementById('products-container');
+        const empty = container.querySelector('.empty');
+        if (empty) empty.remove();
+
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.dataset.id = product._id;
+        card.innerHTML = `
+            <div class="card-body">
+                <span class="badge">${product.category}</span>
+                <h3 class="card-title">${product.title}</h3>
+                <p class="card-desc">${product.description}</p>
+                <div class="card-footer">
+                    <span class="price">$${product.price}</span>
+                    <span class="stock">Stock: ${product.stock}</span>
+                </div>
+                <a href="/products/${product._id}" class="btn btn-primary btn-block">Ver detalle</a>
+            </div>
+        `;
+        container.prepend(card);
+        card.classList.add('card-new');
+    });
+
+    // Tiempo real — producto eliminado
+    socket.on('producto:eliminado', ({ id }) => {
+        const card = document.querySelector(`[data-id="${id}"]`);
+        if (card) {
+            card.classList.add('card-removed');
+            setTimeout(() => card.remove(), 400);
+        }
+    });
+
+    // Tiempo real — producto actualizado
+    socket.on('producto:actualizado', (product) => {
+        const card = document.querySelector(`[data-id="${product._id}"]`);
+        if (!card) return;
+        card.querySelector('.card-title').textContent = product.title;
+        card.querySelector('.card-desc').textContent  = product.description;
+        card.querySelector('.price').textContent      = `$${product.price}`;
+        card.querySelector('.stock').textContent      = `Stock: ${product.stock}`;
+        card.querySelector('.badge').textContent      = product.category;
+        card.classList.add('card-updated');
+        setTimeout(() => card.classList.remove('card-updated'), 1000);
+    });
+</script>
